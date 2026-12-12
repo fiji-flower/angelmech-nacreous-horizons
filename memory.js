@@ -30,7 +30,7 @@ window.TuesdayMemory = (() => {
     s.entries.push(...unique(old.entries,D.entries));if(old.token==="kept")s.items.push("token");
     return restore({...s,cup:old.cup,reading:old.reading,note:old.note});
   }
-  const defaults={resolution:480,sensitivity:1,crt:true,frame:"wide",motion:"system",volume:.65,music:.45,environment:.62,notifications:true,dialogueSounds:true,dialogueVolume:.85,signalVoice:false,audioEnabled:true,characterVoices:true,dialogueStyle:"chatter",dialogueFont:"cyber"};
+  const defaults={resolution:480,sensitivity:1,crt:true,frame:"wide",motion:"system",volume:.65,music:.45,environment:.62,notifications:true,dialogueSounds:true,dialogueVolume:.85,signalVoice:true,audioEnabled:true,characterVoices:true,dialogueStyle:"chatter",dialogueFont:"cyber"};
   function readPrefs(){
     const v=get(options)||{},p={...defaults};
     if([320,480,720].includes(v.resolution))p.resolution=v.resolution;

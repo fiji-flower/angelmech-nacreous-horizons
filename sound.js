@@ -122,7 +122,12 @@ window.TuesdaySound = (() => {
     chatter(speaker,text,meta.thought?"petal":voiceStyle(speaker,meta),!!meta.thought);
     if(meta.thought)return;
     if(!ghost||!levels.signalVoice||!window.speechSynthesis||!window.SpeechSynthesisUtterance||text.includes("[beep]"))return;
-    try{const voices=speechSynthesis.getVoices().filter(v=>v.localService&&/^en[-_]/i.test(v.lang));if(!voices.length)return;const voice=voices.find(v=>/robot|synthetic|sam|daniel|david/i.test(v.name))||voices[0];const u=new SpeechSynthesisUtterance(text);u.voice=voice;u.rate=.86;u.pitch=.76;u.volume=Math.min(1,levels.volume*(levels.dialogueVolume??.85)*1.65);speechSynthesis.speak(u);}catch{}
+    // Nullo is the only speaker with spoken words: they ride on top of his
+    // signal chatter. Work with any device voice, named or default.
+    const spoken=String(text).replace(/\[[^\]]*\]/g," ").replace(/[\u2014\u2013]/g,", ").trim();
+    if(!/\p{L}/u.test(spoken))return;
+    const generation=voiceGeneration;
+    try{const voices=speechSynthesis.getVoices()||[],english=voices.filter(v=>/^en[-_]/i.test(v.lang)),named=v=>/robot|synthetic|sam|daniel|david|zira|aria|google uk english/i.test(v.name);const voice=english.find(v=>v.localService&&named(v))||english.find(named)||english.find(v=>v.localService)||english[0]||null;const u=new SpeechSynthesisUtterance(spoken);if(voice)u.voice=voice;u.lang=voice?.lang||"en-US";u.rate=.86;u.pitch=.76;u.volume=Math.min(1,levels.volume*(levels.dialogueVolume??.85)*1.65);setTimeout(()=>{if(generation!==voiceGeneration)return;try{speechSynthesis.resume();speechSynthesis.speak(u);}catch{}},60);}catch{}
   }
   const contours={sarcastic:{notes:[0,5,2,7,3,-2,4,-5],rhythm:[.75,.8,1.15,.65,1.25,1.5,.7,1.3],base:440,attack:.018,tail:.78},sincere:{notes:[0,1,2,1,0,-2,-3,-5],rhythm:[1,1.2,1,1.4,1,1.2,1.4,1.6],base:395,attack:.045,tail:.94},nostalgic:{notes:[0,3,5,4,2,0,-2,-3],rhythm:[1.1,.85,1.1,1.4,1,1.2,1.3,1.5],base:415,attack:.035,tail:.9},nervous:{notes:[0,4,-2,6,-1,3,-3,1],rhythm:[.65,.75,1.45,.8,.7,1.5,.8,1.2],base:455,attack:.014,tail:.72},explanatory:{notes:[0,2,0,3,1,-1,2,-2],rhythm:[1,.9,1.1,1,1.2,.9,1.1,1.3],base:430,attack:.025,tail:.85},chatter:{notes:[0,3,-2,5,2,-3,4,0],rhythm:[1,.9,1,1,.9,1,1.1,1],base:630,attack:.02,tail:.8}};
   function quietVoice(r,text,duration,t){
