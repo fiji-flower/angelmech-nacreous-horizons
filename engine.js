@@ -103,6 +103,12 @@ window.Tuesday3D = (() => {
     const n=tri(p,[[-w/2,-h/2,0],[w/2,-h/2,0],[w/2,h/2,0],[-w/2,-h/2,0],[w/2,h/2,0],[-w/2,h/2,0]],"#ffffff",{...opt,texture:key,glow:opt.glow??.65});
     n.p=[x,y,z];return n;
   }
+  // NACRE / SIDE B: an alpha-cut phosphor plane backed by a local canvas.
+  function neonPlane(p,x,y,z,w,h,id,canvas){
+    const key="sign|nacre-"+id;textures.set(key,canvas);
+    const n=tri(p,[[-w/2,-h/2,0],[w/2,-h/2,0],[w/2,h/2,0],[-w/2,-h/2,0],[w/2,h/2,0],[-w/2,h/2,0]],"#ffffff",{texture:key,glow:1});
+    n.p=[x,y,z];n.dynamic=true;n.opacity=.999;return n;
+  }
   function opticalPlane(p,x,y,z,w,h){
     const key="sign|optical-discovery-rc9";
     if(!textures.has(key)){
@@ -158,6 +164,7 @@ window.Tuesday3D = (() => {
   }
   function pattern(name) {
     if(name==="alleybrick")name="brick";
+    if(name==="nacre-floor")name="tile";
     if(name==="nacreous-rainbow")return rainbowTexture();
     if(textures.has(name))return textures.get(name);
     const cv=canvasOf(name==="plain"?1:32,name==="plain"?1:32),g=cv.getContext("2d");
@@ -213,17 +220,34 @@ window.Tuesday3D = (() => {
     return part(root,identity());
   }
   const vertex = `attribute vec3 aP,aN,aC;attribute float aE;attribute vec2 aT;
-    uniform mat4 uModel,uVP;varying vec4 color;varying vec2 uv;varying vec3 world;
+    uniform mat4 uModel,uVP;varying vec4 color;varying vec2 uv;varying vec3 world;varying vec3 vNacreNormal;
     void main(){vec4 p=uModel*vec4(aP,1.);vec3 n=normalize(mat3(uModel)*aN);
     float l=0.75+0.27*max(0.,dot(n,normalize(vec3(-.48,.88,.55))))+0.11*max(0.,n.z);
-    color=vec4(aC*mix(l,1.19,clamp(aE,0.,1.)),aE);uv=aT;world=p.xyz;gl_Position=uVP*p;}`;
-  const fragment = `precision highp float;varying vec4 color;varying vec2 uv;varying vec3 world;
+    color=vec4(aC*mix(l,1.19,clamp(aE,0.,1.)),aE);uv=aT;world=p.xyz;vNacreNormal=n;gl_Position=uVP*p;}`;
+  const fragment = `precision highp float;varying vec4 color;varying vec2 uv;varying vec3 world;varying vec3 vNacreNormal;uniform float uNacre;
     uniform sampler2D uTex;uniform vec3 uFog,uEye;uniform float uDensity,uKind,uOutside,uTime,uOpacity,uStorm,uRainbow;uniform sampler2D uRainbowTex;
     float hash(vec2 n){return fract(sin(dot(n,vec2(12.9898,78.233)))*43758.5453);}
     float noise2(vec2 p){vec2 cell=floor(p),f=fract(p);f=f*f*(3.-2.*f);
       return mix(mix(hash(cell),hash(cell+vec2(1.,0.)),f.x),mix(hash(cell+vec2(0.,1.)),hash(cell+1.),f.x),f.y);}
     float spill(vec2 point,vec2 lamp,vec2 stretch){vec2 d=(point-lamp)*stretch;return 1./(1.+dot(d,d));}
-    void main(){vec3 c=color.rgb*texture2D(uTex,uv).rgb;
+    // Side B practical lights: three broad dragon emitters, paradise, Moonspire.
+    vec3 nacreLamp(vec3 p,vec3 n,vec3 at,vec3 hue,float radius,float gain){
+      vec3 d=at-p;float dist=max(.02,length(d));float fall=exp(-dist*dist/(radius*radius));
+      return hue*gain*fall*(.28+.72*max(0.,dot(n,d/dist)));
+    }
+    vec3 nacreSpill(vec3 p,vec3 n){
+      return nacreLamp(p,n,vec3(4.89,1.9,-3.65),vec3(1.,.255,.624),2.25,.22)
+      +nacreLamp(p,n,vec3(4.89,2.1,-1.50),vec3(1.,.255,.624),2.65,.30)
+      +nacreLamp(p,n,vec3(4.89,1.85,.45),vec3(1.,.678,.384),2.2,.19)
+      +nacreLamp(p,n,vec3(4.89,2.30,3.10),vec3(.796,1.,.384),2.15,.43)
+      +nacreLamp(p,n,vec3(4.89,2.30,3.10),vec3(.569,.455,1.),1.75,.10)
+      +nacreLamp(p,n,vec3(3.78,1.40,1.49),vec3(.282,.961,1.),1.70,.35)
+      +nacreLamp(p,n,vec3(3.84,.48,1.44),vec3(.282,.961,1.),1.28,.27)
+      +nacreLamp(p,n,vec3(3.80,1.85,1.43),vec3(1.,.36,.67),1.5,.12);
+    }
+    void main(){vec4 texel=texture2D(uTex,uv);
+    if(uKind<-.5){if(texel.a<.012)discard;gl_FragColor=vec4(texel.rgb,texel.a*uOpacity);return;}
+    vec3 c=color.rgb*texel.rgb;
     float dist=distance(world,uEye);
     if(uKind>5.5){
       vec3 dir=normalize(world-uEye);float h=dir.y;
@@ -287,6 +311,7 @@ window.Tuesday3D = (() => {
         c+=shine*(pink*vec3(.16,.045,.14)+honey*vec3(.11,.075,.05));
       }
     }
+    if(uNacre>.5){vec3 cast=nacreSpill(world,normalize(vNacreNormal));c+=(vec3(.16)+c*.68)*cast*(1.-.55*clamp(color.a,0.,1.));}
     float fog=clamp((dist-7.)*uDensity,0.,.84)*(1.-.38*min(color.a,1.));
     vec3 lit=mix(c,uFog,fog);float d=mod(gl_FragCoord.x+2.*mod(gl_FragCoord.y,2.),4.)/4.;
     gl_FragColor=vec4(floor(clamp(lit,0.,1.)*48.+d)/48.,uOpacity);}`;
@@ -297,7 +322,7 @@ window.Tuesday3D = (() => {
       if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh;}
     const prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,fragment));
     gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);
-    const loc={}, tex=new Map();for(const n of ["uModel","uVP","uEye","uFog","uDensity","uTex","uOutside","uKind","uTime","uOpacity","uStorm","uRainbow","uRainbowTex"])loc[n]=gl.getUniformLocation(prog,n);
+    const loc={}, tex=new Map();for(const n of ["uModel","uVP","uEye","uFog","uDensity","uTex","uOutside","uKind","uTime","uOpacity","uStorm","uRainbow","uRainbowTex","uNacre"])loc[n]=gl.getUniformLocation(prog,n);
     const attrs=[["aP",3,0],["aN",3,3],["aC",3,6],["aE",1,9],["aT",2,10]].map(([n,size,offset])=>[gl.getAttribLocation(prog,n),size,offset]);
     attrs.forEach(([i])=>gl.enableVertexAttribArray(i));
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(0,0,0,0);
@@ -309,20 +334,22 @@ window.Tuesday3D = (() => {
     return {
       mode:"WebGL",
       setRoot(root){buffers.forEach(b=>gl.deleteBuffer(b));buffers=[];
-        scene=batch(root,(key,data)=>{const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return {b,t:texture(key),kind:({water:1,pavers:2,glass:3,metal:4,tile:5,sky:6})[key]||0,count:data.length/12};});},
+        scene=batch(root,(key,data)=>{const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return {b,t:texture(key),key,neon:key.startsWith("sign|nacre-"),revision:-1,kind:key.startsWith("sign|nacre-")?-1:(({water:1,pavers:2,glass:3,metal:4,tile:5,"nacre-floor":5,sky:6})[key]||0),count:data.length/12};});},
       draw(eye,aim,opt={}) {
         if(!scene||gl.isContextLost())return;
         gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
         gl.uniformMatrix4fv(loc.uVP,false,camera(eye,aim,canvas.width/canvas.height,opt.fov||.94));gl.uniform3fv(loc.uEye,eye);
         gl.uniform3fv(loc.uFog,rgb(opt.fog||"#675186"));gl.uniform1f(loc.uDensity,opt.density??.014);
-        gl.uniform1f(loc.uOutside,opt.exterior?1:0);gl.uniform1f(loc.uTime,opt.time||0);gl.uniform1f(loc.uStorm,opt.storm?1:0);
+        gl.uniform1f(loc.uNacre,scene.node.nacreSideB?1:0);gl.uniform1f(loc.uOutside,opt.exterior?1:0);gl.uniform1f(loc.uTime,opt.time||0);gl.uniform1f(loc.uStorm,opt.storm?1:0);
         gl.uniform1f(loc.uRainbow,opt.rainbow||0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,texture("nacreous-rainbow"));gl.uniform1i(loc.uRainbowTex,1);gl.activeTexture(gl.TEXTURE0);
         const transparent=[];
         function paint(part,parent,pass=false){
           if(!part.node.visible)return;
           const opacity=part.node.opacity??1;if(opacity<1&&!pass){transparent.push([part,parent]);return;}gl.uniform1f(loc.uOpacity,opacity);
           const model=multiply(multiply(parent,part.pre),local(part.node));gl.uniformMatrix4fv(loc.uModel,false,model);
-          for(const g of part.groups){gl.uniform1f(loc.uKind,g.kind);gl.bindTexture(gl.TEXTURE_2D,g.t);gl.bindBuffer(gl.ARRAY_BUFFER,g.b);
+          for(const g of part.groups){gl.uniform1f(loc.uKind,g.kind);gl.bindTexture(gl.TEXTURE_2D,g.t);
+            if(g.neon){const cv=pattern(g.key),rev=cv._nacreRevision||0;if(g.revision!==rev){gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,cv);g.revision=rev;}}
+            gl.bindBuffer(gl.ARRAY_BUFFER,g.b);
             for(const [i,size,offset] of attrs)gl.vertexAttribPointer(i,size,gl.FLOAT,false,48,offset*4);
             gl.drawArrays(gl.TRIANGLES,0,g.count);}
           for(const j of part.joints)paint(j,model);
@@ -342,9 +369,17 @@ window.Tuesday3D = (() => {
     for(let i=0;i<data.length;i+=36)emit(Array.from(data.slice(i,i+12)),Array.from(data.slice(i+12,i+24)),Array.from(data.slice(i+24,i+36)),0);
     return new Float32Array(out);
   }
+  const nacreLamps=[
+    [[4.89,1.9,-3.65],[1,.255,.624],2.25,.22],[[4.89,2.1,-1.5],[1,.255,.624],2.65,.30],[[4.89,1.85,.45],[1,.678,.384],2.2,.19],[[4.89,2.3,3.1],[.796,1,.384],2.15,.43],[[4.89,2.3,3.1],[.569,.455,1],1.75,.10],[[3.78,1.4,1.49],[.282,.961,1],1.7,.35],[[3.84,.48,1.44],[.282,.961,1],1.28,.27],[[3.80,1.85,1.43],[1,.36,.67],1.5,.12]];
+  function softwareNacre(color,a,i,model){
+    const p=[0,1,2].map(j=>(a[i+j]+a[i+j+12]+a[i+j+24])/3),w=point(model,p);
+    const n=norm(sub(point(model,[p[0]+a[i+3],p[1]+a[i+4],p[2]+a[i+5]]),w)),cast=[0,0,0];
+    for(const [at,hue,r,g] of nacreLamps){const d=sub(at,w),len=Math.max(.02,Math.hypot(...d)),f=g*Math.exp(-len*len/(r*r))*(.28+.72*Math.max(0,dot(n,d.map(x=>x/len))));for(let j=0;j<3;j++)cast[j]+=hue[j]*f;}
+    return color.map((c,j)=>Math.round(Math.min(255,c+(40.8+c*.68)*cast[j]*(1-.55*Math.min(1,a[i+9])))));
+  }
   function softwareRenderer(canvas) {
     const ctx=canvas.getContext("2d");let scene;
-    return {mode:"Software 3D",setRoot(root){scene=batch(root,(key,data)=>({key,data:key==="alleybrick"?subdivideAlleyWall(data):data}));},
+    return {mode:"Software 3D",setRoot(root){scene=batch(root,(key,data)=>({key,data:(key==="alleybrick"||key==="nacre-floor"||key.startsWith("sign|nacre-"))?subdivideAlleyWall(data):data}));},
       draw(eye,aim,opt={}) {
         if(!ctx||!scene)return;
         const w=canvas.width,h=canvas.height, vp=camera(eye,aim,w/h,opt.fov||.94), faces=[];
@@ -356,16 +391,16 @@ window.Tuesday3D = (() => {
             for(let k=0;k<3;k++){const t=i+k*12,x=a[t],y=a[t+1],z=a[t+2],d=m[3]*x+m[7]*y+m[11]*z+m[15];
               if(d<.12)break;const q=point(m,[x,y,z]);pts.push([(q[0]/d*.5+.5)*w,(.5-q[1]/d*.5)*h]);depth+=d;}
             if(pts.length!==3||pts.every(p=>p[0]<0)||pts.every(p=>p[0]>w)||pts.every(p=>p[1]<0)||pts.every(p=>p[1]>h))continue;
-            const f=Math.min(1,.77+.2*Math.abs(a[i+4])+.22*a[i+9]);const color=[6,7,8].map(j=>Math.round(255*(a[i+j]+a[i+j+12]+a[i+j+24])/3*f));
+            const f=Math.min(1,.77+.2*Math.abs(a[i+4])+.22*a[i+9]);let color=[6,7,8].map(j=>Math.round(255*(a[i+j]+a[i+j+12]+a[i+j+24])/3*f));if(scene.node.nacreSideB&&!key.startsWith("sign|nacre-"))color=softwareNacre(color,a,i,model);
             const sign=key.startsWith("sign|")?textures.get(key):null;
             const texCoords=sign?[0,1,2].map(k=>[a[i+k*12+10]*sign.width,a[i+k*12+11]*sign.height]):null;
-            faces.push({pts,depth,opacity:part.node.opacity??1,color:"rgb("+color.join(",")+")",sign,texCoords,optical:key==="sign|optical-discovery-rc9"});
+            faces.push({pts,depth,opacity:part.node.opacity??1,color:"rgb("+color.join(",")+")",sign,texCoords,optical:key==="sign|optical-discovery-rc9"||key==="sign|nacre-wall",neon:key.startsWith("sign|nacre-")});
           }}
           part.joints.forEach(j=>visit(j,model));
         }
         visit(scene,identity());faces.sort((a,b)=>b.depth-a.depth);ctx.clearRect(0,0,w,h);
         paintRainbow(ctx,vp,w,h,opt.rainbow||0);
-        for(const f of faces){ctx.globalAlpha=f.opacity;ctx.fillStyle=f.color;ctx.beginPath();ctx.moveTo(...f.pts[0]);ctx.lineTo(...f.pts[1]);ctx.lineTo(...f.pts[2]);ctx.fill();
+        for(const f of faces){ctx.globalAlpha=f.opacity;ctx.fillStyle=f.color;ctx.beginPath();ctx.moveTo(...f.pts[0]);ctx.lineTo(...f.pts[1]);ctx.lineTo(...f.pts[2]);if(!f.neon)ctx.fill();
           if(f.sign){
             const [[u,v],[u1,v1],[u2,v2]]=f.texCoords,[[x,y],[x1,y1],[x2,y2]]=f.pts;
             const du=u1-u,dv=v1-v,eu=u2-u,ev=v2-v,det=du*ev-eu*dv;if(!det)continue;
@@ -383,5 +418,5 @@ window.Tuesday3D = (() => {
       }};
   }
   function project(v,eye,aim,aspect,fov){const m=camera(eye,aim,aspect,fov),[x,y,z]=point(m,v),w=m[3]*v[0]+m[7]*v[1]+m[11]*v[2]+m[15];return w>0&&Math.abs(x/w)<1&&Math.abs(y/w)<1?[(x/w+1)/2,(1-y/w)/2]:null;}
-  return {group,box,cylinder,ball,tri,sign,opticalPlane,renderer,project};
+  return {group,box,cylinder,ball,tri,sign,opticalPlane,neonPlane,renderer,project};
 })();
