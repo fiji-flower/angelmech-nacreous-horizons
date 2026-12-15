@@ -311,7 +311,7 @@ window.Tuesday3D = (() => {
         c+=shine*(pink*vec3(.16,.045,.14)+honey*vec3(.11,.075,.05));
       }
     }
-    if(uNacre>.5){vec3 cast=nacreSpill(world,normalize(vNacreNormal));c+=(vec3(.16)+c*.68)*cast*(1.-.55*clamp(color.a,0.,1.));}
+    if(uNacre>.5){vec3 castLight=nacreSpill(world,normalize(vNacreNormal));c+=(vec3(.16)+c*.68)*castLight*(1.-.55*clamp(color.a,0.,1.));}
     float fog=clamp((dist-7.)*uDensity,0.,.84)*(1.-.38*min(color.a,1.));
     vec3 lit=mix(c,uFog,fog);float d=mod(gl_FragCoord.x+2.*mod(gl_FragCoord.y,2.),4.)/4.;
     gl_FragColor=vec4(floor(clamp(lit,0.,1.)*48.+d)/48.,uOpacity);}`;
