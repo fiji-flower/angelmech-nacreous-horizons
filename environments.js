@@ -441,10 +441,10 @@ window.TuesdayPlaces = (() => {
   }
 
   function room(G,p,w,d,wall,tiles) {
-    G.box(p,0,-.12,0,w*2+.28,.24,d*2+.28,tiles,mat("tile",w*2,d*2));
+    G.box(p,0,-.12,0,w*2+.28,.24,d*2+.28,tiles,mat(p.nacreSideB?"nacre-floor":"tile",w*2,d*2));
     G.box(p,0,1.78,-d,w*2,3.56,.21,wall,mat("brick",w*2,5));
     for(const x of [-w,w]){
-      G.box(p,x,1.76,0,.17,3.52,d*2,wall,mat("brick",d*2,5));
+      if(!(p.nacreSideB&&x>0))G.box(p,x,1.76,0,.17,3.52,d*2,wall,mat("brick",d*2,5));
       G.box(p,x*.988,.17,0,.17,.33,d*2,"#875a7e",mat("wood",2,d*2));
     }
     G.box(p,0,.16,-d+.10,w*2,.32,.13,C.cedar);
@@ -512,6 +512,7 @@ window.TuesdayPlaces = (() => {
     }
   }
   function makeShop(G,p){
+    p.nacreSideB=true;
     room(G,p,5.2,5.2,"#705174","#7a5b82");
     doorway(G,p,-3.4,-5.03,"UPSTAIRS",C.amber);doorway(G,p,3.4,-5.03,"MERCH ROOM",C.ice);
     curtain(G,p,3.4,-5.0);
@@ -537,14 +538,15 @@ window.TuesdayPlaces = (() => {
     G.box(p,1.93,.012,-1.15,2.90,.023,2.31,"#895a78",mat("fabric",5,4));
     for(const x of [.68,3.18])G.box(p,x,.026,-1.15,.039,.013,2.14,C.coral);
     for(const z of [-2.13,-.17])G.box(p,1.93,.026,z,2.52,.013,.037,C.amber);
-    for(const x of [-4.85,4.85]){
+    for(const x of [-4.85]){ // East window and old Side B marquee omitted for approved solid feature wall.
       const side=G.group(p,x,0,.21);side.r[1]=x>0?-Math.PI/2:Math.PI/2;
       windowBay(G,side,.20,1.91,.12,2.02,1.42,"#926f9d",3);
       G.sign(side,.17,2.94,.17,1.83,.33,x>0?"SIDE B / CLUB":"AFTER HOURS",C.hull,x>0?C.rose:C.ice);
       for(let i=0;i<8;i++){const X=-.9+i*.27,Y=2.76-Math.abs(Math.sin(i*.72))*.31;
         G.tri(side,[[X,Y,.23],[X+.12,Y-.03,.30],[X+.06,Y-.21,.27]],i%3?C.moss:C.leaf);}
     }
-    return {tideRings};
+    const nacre=window.NacreSideB.build(G,p);
+    return {tideRings,animate(t,still){nacre.animate(t,still);}};
   }
   function makeMerch(G,p) {
     room(G,p,3.9,4.0,"#694965","#87607e");
