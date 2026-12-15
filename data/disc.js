@@ -10,7 +10,7 @@ window.TuesdayDisc = (() => {
         anchor("tide","Watch the evening tide",-.20,-12.75,.8,2.25)]},
     shop:{name:"Sticky Ghosts Arcade",sub:"Arcade floor",bounds:[-4.82,4.82,-4.75,4.87],start:[0,3.87,0],
       spawn:{upstairs:[-3.05,-3.37,Math.PI],merch:[3.02,-3.34,Math.PI]},
-      walls:[[-4.46,-3.24,-2.04,-.88],[-4.45,-3.24,1.00,2.18],[.70,3.29,-2.32,-1.04],[1.10,1.70,-1.04,-.42],[2.24,2.83,-1.04,-.42],[-2.44,-1.29,-5.1,-4.55],[1.29,2.44,-5.1,-4.55]],
+      walls:[[3.566,4.747,.603,1.856],[-4.46,-3.24,-2.04,-.88],[-4.45,-3.24,1.00,2.18],[.70,3.29,-2.32,-1.04],[1.10,1.70,-1.04,-.42],[2.24,2.83,-1.04,-.42],[-2.44,-1.29,-5.1,-4.55],[1.29,2.44,-5.1,-4.55]],
       objects:[anchor("ghost","Talk to the little ghost",2.46,-1.62,1.40,2.15),anchor("cup","Examine the second cup",1.26,-1.43,1.03,1.86),
         anchor("photo","Read the clipped photograph",-3.22,-1.31,1.59,1.95),anchor("cabinet","Listen to the memory cabinet",-3.76,-1.64,1.44,2.18),
         anchor("game","Play Tide Tuner",-3.67,1.63,1.50,2.1),anchor("stairs","Go upstairs",-3.40,-4.38,1.38,1.78),
